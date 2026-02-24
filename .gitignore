@@ -1,0 +1,34 @@
+## .NET / C#
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+*.user
+*.suo
+*.cache
+*.log
+
+## Build output
+publish/
+artifacts/
+out/
+
+## NuGet
+*.nupkg
+packages/
+
+## IDE
+.vs/
+.vscode/
+*.sln.docstates
+.idea/
+*.swp
+*~
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Plugin output
+*.zip

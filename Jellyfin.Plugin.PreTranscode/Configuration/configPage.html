@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Pre-Transcode</title>
+</head>
+<body>
+    <div id="PreTranscodeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+         data-require="emby-input,emby-button,emby-checkbox,emby-select">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="PreTranscodeConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">Pre-Transcode Settings</h2>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnablePreTranscoding" name="EnablePreTranscoding" type="checkbox"
+                                   is="emby-checkbox" />
+                            <span>Enable Pre-Transcoding</span>
+                        </label>
+                        <div class="fieldDescription">
+                            When enabled, the plugin will automatically pre-transcode the next episode when credits are detected.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CreditsThresholdPercent">
+                            Credits Detection Threshold (%)
+                        </label>
+                        <input id="CreditsThresholdPercent" name="CreditsThresholdPercent" type="number"
+                               is="emby-input" min="50" max="99" step="1" />
+                        <div class="fieldDescription">
+                            Percentage of episode runtime at which credits are assumed to start (used when no chapter markers are available).
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="PreTranscodeMinutes">
+                            Pre-Transcode Duration (minutes)
+                        </label>
+                        <input id="PreTranscodeMinutes" name="PreTranscodeMinutes" type="number"
+                               is="emby-input" min="1" max="30" step="1" />
+                        <div class="fieldDescription">
+                            Number of minutes from the beginning of the next episode to pre-transcode.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxConcurrentJobs">
+                            Max Concurrent Jobs
+                        </label>
+                        <input id="MaxConcurrentJobs" name="MaxConcurrentJobs" type="number"
+                               is="emby-input" min="1" max="4" step="1" />
+                        <div class="fieldDescription">
+                            Maximum number of simultaneous pre-transcode operations.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="MaxCacheSizeGb">
+                            Max Cache Size (GB)
+                        </label>
+                        <input id="MaxCacheSizeGb" name="MaxCacheSizeGb" type="number"
+                               is="emby-input" min="1" max="100" step="1" />
+                        <div class="fieldDescription">
+                            Maximum disk space to use for pre-transcoded episode cache.
+                        </div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CacheDirectory">
+                            Cache Directory
+                        </label>
+                        <input id="CacheDirectory" name="CacheDirectory" type="text" is="emby-input" />
+                        <div class="fieldDescription">
+                            Directory to store pre-transcoded files. Leave empty to use the default Jellyfin cache location.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="SkipWatchedEpisodes" name="SkipWatchedEpisodes" type="checkbox"
+                                   is="emby-checkbox" />
+                            <span>Skip Already-Watched Episodes</span>
+                        </label>
+                        <div class="fieldDescription">
+                            When enabled, the plugin will skip pre-transcoding episodes that the user has already watched.
+                        </div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="EnableDirectPlayInjection" name="EnableDirectPlayInjection" type="checkbox"
+                                   is="emby-checkbox" />
+                            <span>Enable Direct Play Injection</span>
+                        </label>
+                        <div class="fieldDescription">
+                            When enabled, pre-transcoded files are advertised as direct-play media sources for instant playback with zero transcode delay.
+                        </div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="sectionTitleContainer flex align-items-center" style="margin-top: 2em;">
+                    <h2 class="sectionTitle">Status</h2>
+                </div>
+                <div id="preTranscodeStatus">
+                    <p>Loading status...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        var PreTranscodeConfig = {
+            pluginUniqueId: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
+        };
+
+        document.querySelector('#PreTranscodeConfigPage')
+            .addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PreTranscodeConfig.pluginUniqueId).then(function (config) {
+                    document.querySelector('#EnablePreTranscoding').checked = config.EnablePreTranscoding;
+                    document.querySelector('#CreditsThresholdPercent').value = config.CreditsThresholdPercent;
+                    document.querySelector('#PreTranscodeMinutes').value = config.PreTranscodeMinutes;
+                    document.querySelector('#MaxConcurrentJobs').value = config.MaxConcurrentJobs;
+                    document.querySelector('#MaxCacheSizeGb').value = config.MaxCacheSizeGb;
+                    document.querySelector('#CacheDirectory').value = config.CacheDirectory;
+                    document.querySelector('#SkipWatchedEpisodes').checked = config.SkipWatchedEpisodes;
+                    document.querySelector('#EnableDirectPlayInjection').checked = config.EnableDirectPlayInjection;
+                    Dashboard.hideLoadingMsg();
+                });
+
+                ApiClient.ajax({
+                    url: ApiClient.getUrl('PreTranscode/Status'),
+                    type: 'GET',
+                    dataType: 'json'
+                }).then(function (status) {
+                    var html = '<table class="tblPreTranscodeStatus">';
+                    html += '<tr><td>Active Jobs:</td><td>' + status.ActiveJobs + '</td></tr>';
+                    html += '<tr><td>Queued Jobs:</td><td>' + status.QueuedJobs + '</td></tr>';
+                    html += '<tr><td>Cache Used:</td><td>' + status.CacheUsedMb + ' MB</td></tr>';
+                    html += '<tr><td>Cache Hits:</td><td>' + status.CacheHits + '</td></tr>';
+                    html += '<tr><td>Cache Misses:</td><td>' + status.CacheMisses + '</td></tr>';
+                    html += '</table>';
+                    document.querySelector('#preTranscodeStatus').innerHTML = html;
+                }).catch(function () {
+                    document.querySelector('#preTranscodeStatus').innerHTML = '<p>Status unavailable (plugin services may not be running).</p>';
+                });
+            });
+
+        document.querySelector('#PreTranscodeConfigForm')
+            .addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(PreTranscodeConfig.pluginUniqueId).then(function (config) {
+                    config.EnablePreTranscoding = document.querySelector('#EnablePreTranscoding').checked;
+                    config.CreditsThresholdPercent = parseInt(document.querySelector('#CreditsThresholdPercent').value, 10);
+                    config.PreTranscodeMinutes = parseInt(document.querySelector('#PreTranscodeMinutes').value, 10);
+                    config.MaxConcurrentJobs = parseInt(document.querySelector('#MaxConcurrentJobs').value, 10);
+                    config.MaxCacheSizeGb = parseInt(document.querySelector('#MaxCacheSizeGb').value, 10);
+                    config.CacheDirectory = document.querySelector('#CacheDirectory').value;
+                    config.SkipWatchedEpisodes = document.querySelector('#SkipWatchedEpisodes').checked;
+                    config.EnableDirectPlayInjection = document.querySelector('#EnableDirectPlayInjection').checked;
+                    ApiClient.updatePluginConfiguration(PreTranscodeConfig.pluginUniqueId, config).then(function () {
+                        Dashboard.processPluginConfigurationUpdateResult();
+                    });
+                });
+                return false;
+            });
+    </script>
+</body>
+</html>
