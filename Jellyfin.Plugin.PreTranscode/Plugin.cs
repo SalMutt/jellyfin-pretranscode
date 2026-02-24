@@ -42,6 +42,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages()
     {
+        string ns = GetType().Namespace!;
         return new[]
         {
             new PluginPageInfo
@@ -50,7 +51,15 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 EmbeddedResourcePath = string.Format(
                     CultureInfo.InvariantCulture,
                     "{0}.Configuration.configPage.html",
-                    GetType().Namespace)
+                    ns)
+            },
+            new PluginPageInfo
+            {
+                Name = "PreTranscode.js",
+                EmbeddedResourcePath = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}.Configuration.PreTranscode.js",
+                    ns)
             }
         };
     }
