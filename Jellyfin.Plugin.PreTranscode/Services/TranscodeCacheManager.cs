@@ -352,4 +352,22 @@ public class CacheEntry
     /// Gets or sets when the cache entry was last accessed.
     /// </summary>
     public DateTime LastAccessedAt { get; set; }
+
+    /// <summary>
+    /// Gets or sets the video frame rate (e.g., 23.976, 24, 29.97, 30).
+    /// Zero means unknown; consumer should fall back to a default (24fps).
+    /// </summary>
+    public float FrameRate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of audio channels (e.g., 2 for stereo, 6 for 5.1).
+    /// Zero means unknown; consumer should fall back to a default (2).
+    /// </summary>
+    public int AudioChannels { get; set; }
+
+    /// <summary>
+    /// Gets or sets the audio sample rate in Hz (e.g., 44100, 48000).
+    /// Zero means unknown; consumer should fall back to a default (44100).
+    /// </summary>
+    public int AudioSampleRate { get; set; }
 }

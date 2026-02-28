@@ -196,9 +196,9 @@ public class TranscodeWorker
     /// <summary>
     /// Whether NVENC hardware encoding is available. Null means not yet tested.
     /// </summary>
-    private bool? _nvencAvailable;
+    internal bool? _nvencAvailable;
 
-    private string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration, SubtitleInfo? subtitleInfo)
+    internal string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration, SubtitleInfo? subtitleInfo)
     {
         List<string> args = new List<string>();
 
@@ -326,7 +326,7 @@ public class TranscodeWorker
     /// <summary>
     /// Detects the default or first subtitle stream for burn-in.
     /// </summary>
-    private static SubtitleInfo? DetectSubtitleStream(BaseItem item)
+    internal static SubtitleInfo? DetectSubtitleStream(BaseItem item)
     {
         IReadOnlyList<MediaStream>? streams = item.GetMediaStreams();
         if (streams == null || streams.Count == 0)
@@ -370,7 +370,7 @@ public class TranscodeWorker
     /// <summary>
     /// Information about a detected subtitle stream for burn-in.
     /// </summary>
-    private sealed class SubtitleInfo
+    internal sealed class SubtitleInfo
     {
         /// <summary>
         /// Gets or sets the absolute stream index in the container.

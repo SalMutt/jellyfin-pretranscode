@@ -111,11 +111,20 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     CodecTag = "avc1",
                     Index = 0,
                     IsDefault = true,
+                    // INTENTIONAL: Width=1921 (not 1920) is a sort-priority trick.
+                    // MediaSourceManager.SortMediaSources sorts by Width descending.
+                    // Our source (1921) sorts before the original (1920), so when both
+                    // share the same MediaSourceId (episode GUID), FirstOrDefault finds
+                    // ours first. This enables auto-play source selection without client
+                    // changes. Trade-off: technically incorrect resolution metadata, but
+                    // has no practical impact on playback or client display.
                     Width = 1921,
                     Height = 1080,
                     BitRate = videoBitrate,
-                    AverageFrameRate = 24,
-                    RealFrameRate = 24,
+                    // TODO: Probe actual frame rate from cached file via IMediaEncoder.
+                    // Defaults to 24fps which is typical for TV/film content.
+                    AverageFrameRate = entry.FrameRate > 0 ? entry.FrameRate : 24,
+                    RealFrameRate = entry.FrameRate > 0 ? entry.FrameRate : 24,
                     Level = 41,
                     Profile = "High",
                     PixelFormat = "yuv420p",
@@ -131,8 +140,10 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     CodecTag = "mp4a",
                     Index = 1,
                     IsDefault = true,
-                    Channels = 2,
-                    SampleRate = 44100,
+                    // TODO: Probe actual channel count and sample rate from cached file.
+                    // Defaults match our FFmpeg output: -c:a aac -b:a 128k (stereo).
+                    Channels = entry.AudioChannels > 0 ? entry.AudioChannels : 2,
+                    SampleRate = entry.AudioSampleRate > 0 ? entry.AudioSampleRate : 44100,
                     BitRate = 128000,
                     Profile = "LC",
                     ChannelLayout = "stereo"
@@ -140,7 +151,7 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             }
         };
 
-        _logger.LogInformation(
+        _logger.LogDebug(
             "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Duration} min, {Bitrate} kbps, DirectPlay={DirectPlay})",
             episode.Name,
             episode.ParentIndexNumber,
