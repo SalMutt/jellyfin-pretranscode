@@ -9,7 +9,9 @@ using System.Threading.Tasks;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.MediaInfo;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PreTranscode.Services;
@@ -172,6 +174,9 @@ public class TranscodeWorker
             long durationTicks = TimeSpan.FromMinutes(job.DurationMinutes).Ticks;
             _cacheManager.RegisterCacheEntry(job.EpisodeId, outputPath, durationTicks);
 
+            // Probe the output file to get actual media metadata
+            await ProbeAndUpdateCacheEntry(job.EpisodeId, outputPath, cancellationToken).ConfigureAwait(false);
+
             _logger.LogInformation(
                 "Pre-transcode completed for episode {EpisodeId}: {OutputPath}",
                 job.EpisodeId,
@@ -190,6 +195,68 @@ public class TranscodeWorker
             _logger.LogError(ex, "Pre-transcode failed for episode {EpisodeId}", job.EpisodeId);
             TryDeleteFile(outputPath);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Probes the transcoded output file to extract actual media metadata
+    /// (frame rate, audio channels, sample rate) and updates the cache entry.
+    /// </summary>
+    private async Task ProbeAndUpdateCacheEntry(Guid episodeId, string outputPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            MediaInfoRequest request = new MediaInfoRequest
+            {
+                MediaSource = new MediaSourceInfo
+                {
+                    Path = outputPath,
+                    Protocol = MediaProtocol.File,
+                    Container = "mp4"
+                },
+                MediaType = MediaBrowser.Model.Dlna.DlnaProfileType.Video
+            };
+
+            MediaInfo mediaInfo = await _mediaEncoder.GetMediaInfo(request, cancellationToken).ConfigureAwait(false);
+            if (mediaInfo == null)
+            {
+                _logger.LogDebug("GetMediaInfo returned null for {Path}, using default metadata", outputPath);
+                return;
+            }
+
+            CacheEntry? entry = _cacheManager.GetCacheEntry(episodeId);
+            if (entry == null)
+            {
+                return;
+            }
+
+            // Extract video stream metadata
+            MediaStream? videoStream = mediaInfo.MediaStreams?
+                .FirstOrDefault(s => s.Type == MediaStreamType.Video);
+            if (videoStream != null)
+            {
+                entry.FrameRate = videoStream.AverageFrameRate ?? videoStream.RealFrameRate ?? 0;
+            }
+
+            // Extract audio stream metadata
+            MediaStream? audioStream = mediaInfo.MediaStreams?
+                .FirstOrDefault(s => s.Type == MediaStreamType.Audio);
+            if (audioStream != null)
+            {
+                entry.AudioChannels = audioStream.Channels ?? 0;
+                entry.AudioSampleRate = audioStream.SampleRate ?? 0;
+            }
+
+            _logger.LogInformation(
+                "Probed metadata for episode {EpisodeId}: FrameRate={FrameRate}, AudioChannels={AudioChannels}, SampleRate={SampleRate}",
+                episodeId,
+                entry.FrameRate,
+                entry.AudioChannels,
+                entry.AudioSampleRate);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to probe metadata for {Path}, using default values", outputPath);
         }
     }
 

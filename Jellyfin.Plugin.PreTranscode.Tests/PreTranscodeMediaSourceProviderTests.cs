@@ -167,6 +167,7 @@ public class PreTranscodeMediaSourceProviderTests : IDisposable
         MediaStream audioStream = source.MediaStreams.First(s => s.Type == MediaStreamType.Audio);
         Assert.Equal(6, audioStream.Channels);
         Assert.Equal(48000, audioStream.SampleRate);
+        Assert.Equal("5.1", audioStream.ChannelLayout);
     }
 
     [Fact]

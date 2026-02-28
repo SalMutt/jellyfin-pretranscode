@@ -121,8 +121,7 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     Width = 1921,
                     Height = 1080,
                     BitRate = videoBitrate,
-                    // TODO: Probe actual frame rate from cached file via IMediaEncoder.
-                    // Defaults to 24fps which is typical for TV/film content.
+                    // Probed from cached file after transcode; falls back to 24fps if unavailable.
                     AverageFrameRate = entry.FrameRate > 0 ? entry.FrameRate : 24,
                     RealFrameRate = entry.FrameRate > 0 ? entry.FrameRate : 24,
                     Level = 41,
@@ -140,13 +139,11 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     CodecTag = "mp4a",
                     Index = 1,
                     IsDefault = true,
-                    // TODO: Probe actual channel count and sample rate from cached file.
-                    // Defaults match our FFmpeg output: -c:a aac -b:a 128k (stereo).
                     Channels = entry.AudioChannels > 0 ? entry.AudioChannels : 2,
                     SampleRate = entry.AudioSampleRate > 0 ? entry.AudioSampleRate : 44100,
                     BitRate = 128000,
                     Profile = "LC",
-                    ChannelLayout = "stereo"
+                    ChannelLayout = GetChannelLayout(entry.AudioChannels)
                 },
             }
         };
@@ -169,5 +166,16 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
     {
         // File-based media sources do not use live stream opening
         throw new NotSupportedException("Pre-transcode media sources do not support live stream opening.");
+    }
+
+    private static string GetChannelLayout(int audioChannels)
+    {
+        return audioChannels switch
+        {
+            >= 8 => "7.1",
+            >= 6 => "5.1",
+            1 => "mono",
+            _ => "stereo"
+        };
     }
 }
