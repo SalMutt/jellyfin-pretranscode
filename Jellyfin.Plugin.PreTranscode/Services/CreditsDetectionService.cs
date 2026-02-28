@@ -2,8 +2,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using MediaBrowser.Controller.Chapters;
 using MediaBrowser.Controller.Entities.TV;
-using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -23,7 +23,7 @@ public class CreditsDetectionService
         "credit"
     };
 
-    private readonly IItemRepository _itemRepository;
+    private readonly IChapterManager _chapterManager;
     private readonly ILogger<CreditsDetectionService> _logger;
 
     /// <summary>
@@ -33,15 +33,21 @@ public class CreditsDetectionService
     private readonly ConcurrentDictionary<Guid, long> _creditsCache = new();
 
     /// <summary>
+    /// Set to true if the GetChapters API is unavailable at runtime (API version mismatch).
+    /// Prevents repeated JIT failures on every progress event.
+    /// </summary>
+    private volatile bool _chapterApiUnavailable;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="CreditsDetectionService"/> class.
     /// </summary>
-    /// <param name="itemRepository">Jellyfin item repository for chapter access.</param>
+    /// <param name="chapterManager">Jellyfin chapter manager for chapter access.</param>
     /// <param name="logger">Logger instance.</param>
     public CreditsDetectionService(
-        IItemRepository itemRepository,
+        IChapterManager chapterManager,
         ILogger<CreditsDetectionService> logger)
     {
-        _itemRepository = itemRepository;
+        _chapterManager = chapterManager;
         _logger = logger;
     }
 
@@ -60,8 +66,28 @@ public class CreditsDetectionService
             return cachedValue == -1 ? null : cachedValue;
         }
 
-        // Try chapter markers first
-        long? chapterCredits = GetCreditsFromChapters(episode);
+        // Try chapter markers first (wrapped in try/catch to handle API version mismatches
+        // where the JIT compiler throws MissingMethodException before the method body executes)
+        long? chapterCredits = null;
+        if (!_chapterApiUnavailable)
+        {
+            try
+            {
+                chapterCredits = GetCreditsFromChapters(episode);
+            }
+            catch (MissingMethodException ex)
+            {
+                _chapterApiUnavailable = true;
+                _logger.LogWarning(
+                    ex,
+                    "Chapter API unavailable in this Jellyfin version, falling back to percentage-based credits detection");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to get chapters for episode {EpisodeId}", episode.Id);
+            }
+        }
+
         if (chapterCredits.HasValue)
         {
             _logger.LogDebug(
@@ -113,10 +139,10 @@ public class CreditsDetectionService
 
     private long? GetCreditsFromChapters(Episode episode)
     {
-        List<ChapterInfo> chapters;
+        IReadOnlyList<ChapterInfo> chapters;
         try
         {
-            chapters = _itemRepository.GetChapters(episode);
+            chapters = _chapterManager.GetChapters(episode.Id);
         }
         catch (Exception ex)
         {

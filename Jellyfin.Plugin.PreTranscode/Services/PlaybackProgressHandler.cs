@@ -179,17 +179,6 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
 
         // Clean up the trigger tracking for this session+episode
         _triggeredSessions.TryRemove(sessionKey, out _);
-
-        // Cancel any pending pre-transcode jobs for this session if the user stopped watching
-        if (e.Session?.Id != null)
-        {
-            _logger.LogDebug(
-                "Playback stopped for {EpisodeName} in session {SessionId}, cleaning up",
-                episode.Name,
-                e.Session.Id);
-
-            _scheduler.CancelJobsForSession(e.Session.Id);
-        }
     }
 
     /// <inheritdoc />

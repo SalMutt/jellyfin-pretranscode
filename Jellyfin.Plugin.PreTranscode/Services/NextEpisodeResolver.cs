@@ -3,10 +3,12 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using Microsoft.Extensions.Logging;
+using User = Jellyfin.Database.Implementations.Entities.User;
 
 namespace Jellyfin.Plugin.PreTranscode.Services;
 
@@ -18,6 +20,7 @@ public class NextEpisodeResolver
 {
     private readonly ILibraryManager _libraryManager;
     private readonly IUserDataManager _userDataManager;
+    private readonly IUserManager _userManager;
     private readonly ILogger<NextEpisodeResolver> _logger;
 
     /// <summary>
@@ -32,14 +35,17 @@ public class NextEpisodeResolver
     /// </summary>
     /// <param name="libraryManager">Jellyfin library manager.</param>
     /// <param name="userDataManager">Jellyfin user data manager.</param>
+    /// <param name="userManager">Jellyfin user manager.</param>
     /// <param name="logger">Logger instance.</param>
     public NextEpisodeResolver(
         ILibraryManager libraryManager,
         IUserDataManager userDataManager,
+        IUserManager userManager,
         ILogger<NextEpisodeResolver> logger)
     {
         _libraryManager = libraryManager;
         _userDataManager = userDataManager;
+        _userManager = userManager;
         _logger = logger;
     }
 
@@ -143,7 +149,13 @@ public class NextEpisodeResolver
     {
         try
         {
-            UserItemData? userData = _userDataManager.GetUserData(userId, episode);
+            User? user = _userManager.GetUserById(userId);
+            if (user == null)
+            {
+                return false;
+            }
+
+            UserItemData? userData = _userDataManager.GetUserData(user, episode);
             return userData?.Played == true;
         }
         catch (Exception ex)
