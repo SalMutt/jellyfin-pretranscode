@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PreTranscode.Services;
@@ -94,7 +98,18 @@ public class TranscodeWorker
         string duration = TimeSpan.FromMinutes(job.DurationMinutes)
             .ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
 
-        string[] ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration);
+        // Detect subtitle streams for burn-in
+        SubtitleInfo? subtitleInfo = DetectSubtitleStream(item);
+        if (subtitleInfo != null)
+        {
+            _logger.LogInformation(
+                "Burning in subtitles for episode {EpisodeId}: stream index {SubIndex}, type {SubType}",
+                job.EpisodeId,
+                subtitleInfo.StreamIndex,
+                subtitleInfo.IsImageBased ? "image-based" : "text-based");
+        }
+
+        string[] ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration, subtitleInfo);
 
         _logger.LogInformation(
             "Starting FFmpeg pre-transcode for episode {EpisodeId}: duration={Duration}",
@@ -105,16 +120,34 @@ public class TranscodeWorker
         {
             int exitCode = await RunFfmpegAsync(ffmpegPath, ffmpegArgs, cancellationToken).ConfigureAwait(false);
 
-            // If NVENC failed and we haven't confirmed it's unavailable, fall back to software
+            // Handle NVENC failure with fallback logic
             if (exitCode != 0 && _nvencAvailable != false)
             {
-                _logger.LogWarning(
-                    "NVENC encoding failed for episode {EpisodeId}, falling back to software encoding",
-                    job.EpisodeId);
-                _nvencAvailable = false;
                 TryDeleteFile(outputPath);
 
-                ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration);
+                if (subtitleInfo != null)
+                {
+                    // Subtitle filter may have caused the failure, not NVENC itself.
+                    // Don't poison _nvencAvailable — retry with software for this job only.
+                    _logger.LogWarning(
+                        "NVENC + subtitle burn-in failed for episode {EpisodeId}, retrying with software encoding",
+                        job.EpisodeId);
+                }
+                else
+                {
+                    // No subs involved — NVENC itself is unavailable
+                    _logger.LogWarning(
+                        "NVENC encoding failed for episode {EpisodeId}, falling back to software encoding",
+                        job.EpisodeId);
+                    _nvencAvailable = false;
+                }
+
+                // Force software for this retry
+                bool savedNvenc = _nvencAvailable ?? true;
+                _nvencAvailable = false;
+                ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration, subtitleInfo);
+                _nvencAvailable = subtitleInfo != null ? savedNvenc : false;
+
                 exitCode = await RunFfmpegAsync(ffmpegPath, ffmpegArgs, cancellationToken).ConfigureAwait(false);
             }
             else if (exitCode == 0 && _nvencAvailable == null)
@@ -165,42 +198,199 @@ public class TranscodeWorker
     /// </summary>
     private bool? _nvencAvailable;
 
-    private string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration)
+    private string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration, SubtitleInfo? subtitleInfo)
     {
-        // Try NVIDIA NVENC if available (much faster than software encoding)
-        if (_nvencAvailable != false)
+        List<string> args = new List<string>();
+
+        bool useNvenc = _nvencAvailable != false;
+
+        // Hardware acceleration input (NVENC)
+        if (useNvenc)
         {
-            return new[]
-            {
-                "-hwaccel", "cuda",
-                "-hwaccel_output_format", "cuda",
-                "-i", sourcePath,
-                "-t", duration,
-                "-c:v", "h264_nvenc",
-                "-preset", "p4",
-                "-rc", "vbr",
-                "-cq", "24",
-                "-b:v", "0",
-                "-c:a", "aac",
-                "-b:a", "128k",
-                "-movflags", "+faststart",
-                "-y", outputPath
-            };
+            args.Add("-hwaccel");
+            args.Add("cuda");
+            args.Add("-hwaccel_output_format");
+            args.Add("cuda");
         }
 
-        // Software fallback
-        return new[]
+        // Input file
+        args.Add("-i");
+        args.Add(sourcePath);
+        args.Add("-t");
+        args.Add(duration);
+
+        // Video encoding with subtitle burn-in filter
+        if (subtitleInfo != null)
         {
-            "-i", sourcePath,
-            "-t", duration,
-            "-c:v", "libx264",
-            "-preset", "fast",
-            "-crf", "22",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-movflags", "+faststart",
-            "-y", outputPath
+            string escapedPath = sourcePath.Replace("'", "'\\''").Replace(":", "\\:");
+
+            if (useNvenc)
+            {
+                if (subtitleInfo.IsImageBased)
+                {
+                    // PGS/VOBSUB: upload sub to GPU, overlay on GPU using overlay_cuda
+                    // Matches Jellyfin's proven approach for NVENC + image-based subs
+                    string filterComplex = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[0:{0}]scale,format=yuva420p,hwupload=derive_device=cuda[sub];"
+                        + "[0:v]scale_cuda=format=yuv420p[main];"
+                        + "[main][sub]overlay_cuda=eof_action=pass:repeatlast=0[v]",
+                        subtitleInfo.StreamIndex);
+                    args.Add("-filter_complex");
+                    args.Add(filterComplex);
+                    args.Add("-map");
+                    args.Add("[v]");
+                }
+                else
+                {
+                    // Text subs (SRT/ASS): download from GPU, burn subs on CPU, encode with NVENC
+                    string vf = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "hwdownload,format=nv12,subtitles='{0}':si={1}",
+                        escapedPath,
+                        subtitleInfo.RelativeIndex);
+                    args.Add("-vf");
+                    args.Add(vf);
+                    args.Add("-map");
+                    args.Add("0:v");
+                }
+            }
+            else
+            {
+                if (subtitleInfo.IsImageBased)
+                {
+                    string filterComplex = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "[0:v][0:{0}]overlay[v]",
+                        subtitleInfo.StreamIndex);
+                    args.Add("-filter_complex");
+                    args.Add(filterComplex);
+                    args.Add("-map");
+                    args.Add("[v]");
+                }
+                else
+                {
+                    string vf = string.Format(
+                        CultureInfo.InvariantCulture,
+                        "subtitles='{0}':si={1}",
+                        escapedPath,
+                        subtitleInfo.RelativeIndex);
+                    args.Add("-vf");
+                    args.Add(vf);
+                    args.Add("-map");
+                    args.Add("0:v");
+                }
+            }
+
+            args.Add("-map");
+            args.Add("0:a");
+        }
+
+        // Video encoder
+        if (useNvenc)
+        {
+            args.Add("-c:v");
+            args.Add("h264_nvenc");
+            args.Add("-preset");
+            args.Add("p4");
+            args.Add("-rc");
+            args.Add("vbr");
+            args.Add("-cq");
+            args.Add("24");
+            args.Add("-b:v");
+            args.Add("0");
+        }
+        else
+        {
+            args.Add("-c:v");
+            args.Add("libx264");
+            args.Add("-preset");
+            args.Add("fast");
+            args.Add("-crf");
+            args.Add("22");
+        }
+
+        // Audio and output
+        args.Add("-c:a");
+        args.Add("aac");
+        args.Add("-b:a");
+        args.Add("128k");
+        args.Add("-movflags");
+        args.Add("+faststart");
+        args.Add("-y");
+        args.Add(outputPath);
+
+        return args.ToArray();
+    }
+
+    /// <summary>
+    /// Detects the default or first subtitle stream for burn-in.
+    /// </summary>
+    private static SubtitleInfo? DetectSubtitleStream(BaseItem item)
+    {
+        IReadOnlyList<MediaStream>? streams = item.GetMediaStreams();
+        if (streams == null || streams.Count == 0)
+        {
+            return null;
+        }
+
+        // Find subtitle streams
+        List<MediaStream> subtitleStreams = streams
+            .Where(s => s.Type == MediaStreamType.Subtitle)
+            .ToList();
+
+        if (subtitleStreams.Count == 0)
+        {
+            return null;
+        }
+
+        // Prefer: default stream → first forced stream → first stream
+        MediaStream? selected = subtitleStreams.FirstOrDefault(s => s.IsDefault)
+            ?? subtitleStreams.FirstOrDefault(s => s.IsForced)
+            ?? subtitleStreams.First();
+
+        // Determine if image-based (PGS, VOBSUB) vs text-based (SRT, ASS, SSA)
+        bool isImageBased = string.Equals(selected.Codec, "hdmv_pgs_subtitle", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(selected.Codec, "pgssub", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(selected.Codec, "dvd_subtitle", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(selected.Codec, "dvdsub", StringComparison.OrdinalIgnoreCase);
+
+        // Relative subtitle index (0-based among subtitle streams only, for -si parameter)
+        int relativeIndex = subtitleStreams.IndexOf(selected);
+
+        return new SubtitleInfo
+        {
+            StreamIndex = selected.Index,
+            RelativeIndex = relativeIndex,
+            IsImageBased = isImageBased,
+            Codec = selected.Codec ?? string.Empty
         };
+    }
+
+    /// <summary>
+    /// Information about a detected subtitle stream for burn-in.
+    /// </summary>
+    private sealed class SubtitleInfo
+    {
+        /// <summary>
+        /// Gets or sets the absolute stream index in the container.
+        /// </summary>
+        public int StreamIndex { get; set; }
+
+        /// <summary>
+        /// Gets or sets the relative index among subtitle streams (for FFmpeg -si).
+        /// </summary>
+        public int RelativeIndex { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the subtitle is image-based (PGS/VOBSUB).
+        /// </summary>
+        public bool IsImageBased { get; set; }
+
+        /// <summary>
+        /// Gets or sets the subtitle codec name.
+        /// </summary>
+        public string Codec { get; set; } = string.Empty;
     }
 
     private async Task<int> RunFfmpegAsync(string ffmpegPath, string[] args, CancellationToken cancellationToken)

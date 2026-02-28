@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Mime;
 using Jellyfin.Plugin.PreTranscode.Services;
 using MediaBrowser.Common.Api;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.PreTranscode.Api;
 
@@ -19,18 +21,22 @@ public class PreTranscodeController : ControllerBase
 {
     private readonly PreTranscodeScheduler _scheduler;
     private readonly TranscodeCacheManager _cacheManager;
+    private readonly ILogger<PreTranscodeController> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PreTranscodeController"/> class.
     /// </summary>
     /// <param name="scheduler">The pre-transcode scheduler.</param>
     /// <param name="cacheManager">The cache manager.</param>
+    /// <param name="logger">Logger instance.</param>
     public PreTranscodeController(
         PreTranscodeScheduler scheduler,
-        TranscodeCacheManager cacheManager)
+        TranscodeCacheManager cacheManager,
+        ILogger<PreTranscodeController> logger)
     {
         _scheduler = scheduler;
         _cacheManager = cacheManager;
+        _logger = logger;
     }
 
     /// <summary>
@@ -107,6 +113,30 @@ public class PreTranscodeController : ControllerBase
     {
         _cacheManager.RemoveEntry(episodeId);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Streams a pre-transcoded episode directly from cache.
+    /// Supports HTTP range requests for seeking.
+    /// </summary>
+    /// <param name="episodeId">The episode ID to stream.</param>
+    /// <returns>The cached MP4 file.</returns>
+    [HttpGet("PreTranscode/Stream/{episodeId}")]
+    public ActionResult StreamCachedEpisode([FromRoute] Guid episodeId)
+    {
+        if (!_cacheManager.TryGetCachedFile(episodeId, out string? cachedPath)
+            || cachedPath == null
+            || !System.IO.File.Exists(cachedPath))
+        {
+            return NotFound();
+        }
+
+        _logger.LogInformation(
+            "Serving cached pre-transcode stream for episode {EpisodeId}: {Path}",
+            episodeId,
+            cachedPath);
+
+        return PhysicalFile(cachedPath, "video/mp4", enableRangeProcessing: true);
     }
 
     /// <summary>

@@ -72,9 +72,15 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             ? entry.SizeBytes * 8 * TimeSpan.TicksPerSecond / entry.DurationTicks
             : 0;
 
+        int videoBitrate = (int)(bitrate * 9 / 10);
+
         MediaSourceInfo mediaSource = new MediaSourceInfo
         {
-            Id = string.Format(CultureInfo.InvariantCulture, "pretranscode-{0:N}", episode.Id),
+            // Use the SAME ID as the original source (episode GUID without dashes).
+            // When the client auto-plays and sends MediaSourceId=<episodeGuid>, the server
+            // resolves sources by ID using FirstOrDefault. Our source sorts before the original
+            // (Width=1921 > 1920 in descending sort), so it's found first.
+            Id = episode.Id.ToString("N"),
             Path = cachedPath,
             Protocol = MediaProtocol.File,
             Container = "mp4",
@@ -83,12 +89,19 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             Bitrate = (int)bitrate,
             SupportsDirectPlay = true,
             SupportsDirectStream = true,
-            SupportsTranscoding = false,
+            SupportsTranscoding = true,
             IsRemote = false,
             ReadAtNativeFramerate = false,
+            IsInfiniteStream = false,
+            RequiresOpening = false,
+            RequiresClosing = false,
+            RequiredHttpHeaders = new Dictionary<string, string>(),
+            AnalyzeDurationMs = 0,
             Type = MediaSourceType.Default,
             Size = entry.SizeBytes,
             VideoType = VideoType.VideoFile,
+            DefaultAudioStreamIndex = 1,
+            DefaultSubtitleStreamIndex = -1,
             MediaStreams = new List<MediaStream>
             {
                 new MediaStream
@@ -98,13 +111,18 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     CodecTag = "avc1",
                     Index = 0,
                     IsDefault = true,
-                    Width = 1920,
+                    Width = 1921,
                     Height = 1080,
-                    BitRate = (int)(bitrate * 9 / 10),
+                    BitRate = videoBitrate,
+                    AverageFrameRate = 24,
+                    RealFrameRate = 24,
                     Level = 41,
                     Profile = "High",
                     PixelFormat = "yuv420p",
-                    IsAVC = true
+                    BitDepth = 8,
+                    RefFrames = 4,
+                    IsAVC = true,
+                    IsInterlaced = false
                 },
                 new MediaStream
                 {
@@ -118,17 +136,19 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
                     BitRate = 128000,
                     Profile = "LC",
                     ChannelLayout = "stereo"
-                }
+                },
             }
         };
 
-        _logger.LogDebug(
-            "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Duration} min)",
+        _logger.LogInformation(
+            "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Duration} min, {Bitrate} kbps, DirectPlay={DirectPlay})",
             episode.Name,
             episode.ParentIndexNumber,
             episode.IndexNumber,
             cachedPath,
-            durationMinutes);
+            durationMinutes,
+            bitrate / 1000,
+            mediaSource.SupportsDirectPlay);
 
         return Task.FromResult<IEnumerable<MediaSourceInfo>>(new[] { mediaSource });
     }

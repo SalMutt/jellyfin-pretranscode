@@ -76,21 +76,21 @@ public class PlaybackDeliveryHandler : IHostedService, IDisposable
             return;
         }
 
-        // Check if the media source being used is our pre-transcoded one
-        bool isPreTranscodedSource = e.MediaSourceId != null
-            && e.MediaSourceId.StartsWith("pretranscode-", StringComparison.OrdinalIgnoreCase);
-
-        if (isPreTranscodedSource && _cacheManager.TryGetCachedFile(episode.Id, out string? cachedPath))
+        // Our source shares the same ID as the original (episode GUID without dashes).
+        // If a cached file exists for this episode, our source sorts first (Width=1921 > 1920),
+        // so the server resolves the shared ID to our cached file.
+        if (_cacheManager.TryGetCachedFile(episode.Id, out string? cachedPath))
         {
             string sessionKey = $"{e.Session?.Id}:{episode.Id}";
             _activePreTranscodeSessions.TryAdd(sessionKey, cachedPath!);
 
             _logger.LogInformation(
-                "Pre-transcoded playback started for {EpisodeName} (S{Season}E{Episode}) in session {SessionId}",
+                "Pre-transcoded playback started for {EpisodeName} (S{Season}E{Episode}) in session {SessionId}, MediaSourceId={MediaSourceId}",
                 episode.Name,
                 episode.ParentIndexNumber,
                 episode.IndexNumber,
-                e.Session?.Id);
+                e.Session?.Id,
+                e.MediaSourceId);
         }
     }
 

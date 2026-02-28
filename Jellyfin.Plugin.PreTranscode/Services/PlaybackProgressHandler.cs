@@ -24,10 +24,16 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Tracks sessions that have already triggered a pre-transcode for their current episode.
+    /// Tracks sessions that have already triggered a credits-based pre-transcode for their current episode.
     /// Key is "{SessionId}:{EpisodeId}" to debounce per session+episode combo.
     /// </summary>
     private readonly ConcurrentDictionary<string, bool> _triggeredSessions = new();
+
+    /// <summary>
+    /// Tracks sessions that have already triggered an early (speculative) pre-transcode at episode start.
+    /// Key is "{SessionId}:{EpisodeId}" to debounce per session+episode combo.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, bool> _earlyTriggeredSessions = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PlaybackProgressHandler"/> class.
@@ -107,9 +113,18 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
             return;
         }
 
+        Guid userId = e.Session?.UserId ?? Guid.Empty;
         string sessionKey = $"{e.Session?.Id}:{episode.Id}";
 
-        // Debounce: skip if we've already triggered for this session+episode
+        // Early trigger: pre-transcode the next episode as soon as playback starts.
+        // This ensures the cached file is ready well before the client pre-fetches
+        // PlaybackInfo for the next episode (which happens before credits).
+        if (_earlyTriggeredSessions.TryAdd(sessionKey, true))
+        {
+            ScheduleNextEpisodePreTranscode(episode, userId, e.Session, "early");
+        }
+
+        // Debounce: skip credits check if we've already triggered for this session+episode
         if (_triggeredSessions.ContainsKey(sessionKey))
         {
             return;
@@ -135,23 +150,26 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
             e.Session?.Id,
             e.PlaybackPositionTicks.Value);
 
-        // Determine user ID from the session
-        Guid userId = e.Session?.UserId ?? Guid.Empty;
+        // Also schedule at credits in case early trigger was missed
+        ScheduleNextEpisodePreTranscode(episode, userId, e.Session, "credits");
+    }
 
-        // Resolve the next episode (with user-aware watched-episode skipping)
-        Episode? nextEpisode = _nextEpisodeResolver.GetNextEpisode(episode, userId != Guid.Empty ? userId : null);
+    private void ScheduleNextEpisodePreTranscode(Episode currentEpisode, Guid userId, SessionInfo? session, string trigger)
+    {
+        Episode? nextEpisode = _nextEpisodeResolver.GetNextEpisode(currentEpisode, userId != Guid.Empty ? userId : null);
         if (nextEpisode == null)
         {
             _logger.LogDebug(
                 "No next episode found after {EpisodeName} (S{Season}E{Episode})",
-                episode.Name,
-                episode.ParentIndexNumber,
-                episode.IndexNumber);
+                currentEpisode.Name,
+                currentEpisode.ParentIndexNumber,
+                currentEpisode.IndexNumber);
             return;
         }
 
         _logger.LogInformation(
-            "Scheduling pre-transcode for next episode: {NextEpisodeName} (S{Season}E{Episode})",
+            "Scheduling pre-transcode ({Trigger}) for next episode: {NextEpisodeName} (S{Season}E{Episode})",
+            trigger,
             nextEpisode.Name,
             nextEpisode.ParentIndexNumber,
             nextEpisode.IndexNumber);
@@ -160,9 +178,9 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
         {
             EpisodeId = nextEpisode.Id,
             UserId = userId,
-            SessionId = e.Session?.Id ?? string.Empty,
+            SessionId = session?.Id ?? string.Empty,
             DurationMinutes = Plugin.Instance?.Configuration.PreTranscodeMinutes ?? 5,
-            DeviceProfileId = e.Session?.DeviceId ?? string.Empty
+            DeviceProfileId = session?.DeviceId ?? string.Empty
         };
 
         _scheduler.EnqueueJob(job);
@@ -179,6 +197,7 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
 
         // Clean up the trigger tracking for this session+episode
         _triggeredSessions.TryRemove(sessionKey, out _);
+        _earlyTriggeredSessions.TryRemove(sessionKey, out _);
     }
 
     /// <inheritdoc />
@@ -208,6 +227,7 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
             }
 
             _triggeredSessions.Clear();
+            _earlyTriggeredSessions.Clear();
         }
 
         _disposed = true;
