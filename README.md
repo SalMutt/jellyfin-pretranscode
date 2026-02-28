@@ -1,5 +1,7 @@
 # Jellyfin Pre-Transcode Plugin
 
+[![CI](https://github.com/SalMutt/jellyfin-pretranscode/actions/workflows/ci.yml/badge.svg)](https://github.com/SalMutt/jellyfin-pretranscode/actions/workflows/ci.yml)
+
 A Jellyfin plugin that automatically pre-transcodes the next episode when you reach the credits, so it starts playing instantly with zero buffering delay.
 
 ## How It Works
@@ -16,9 +18,31 @@ A Jellyfin plugin that automatically pre-transcodes the next episode when you re
 
 ## Installation
 
+### Docker (recommended)
+
+Use the pre-built Jellyfin image with the plugin included:
+
+```bash
+docker pull salmutt/jellyfin-pretranscode:latest
+```
+
+Or in a `docker-compose.yml`:
+
+```yaml
+services:
+  jellyfin:
+    image: salmutt/jellyfin-pretranscode:latest
+    ports:
+      - 8096:8096
+    volumes:
+      - ./config:/config
+      - ./media:/media
+    restart: unless-stopped
+```
+
 ### From Release
 
-1. Download the latest `Jellyfin.Plugin.PreTranscode.dll` from the releases page
+1. Download the latest `Jellyfin.Plugin.PreTranscode.dll` from the [releases page](https://github.com/SalMutt/jellyfin-pretranscode/releases)
 2. Create a directory: `<jellyfin-data>/plugins/PreTranscode/`
 3. Copy the DLL into that directory
 4. Restart Jellyfin
@@ -26,18 +50,13 @@ A Jellyfin plugin that automatically pre-transcodes the next episode when you re
 ### From Source
 
 ```bash
-# Clone the repository
-git clone https://git.salmutt.dev/sal/jellyfin-prefetch-plugin.git
-cd jellyfin-prefetch-plugin
+git clone https://github.com/SalMutt/jellyfin-pretranscode.git
+cd jellyfin-pretranscode
 
-# Build
 dotnet build Jellyfin.Plugin.PreTranscode -c Release
 
-# Copy to Jellyfin plugins directory
 cp Jellyfin.Plugin.PreTranscode/bin/Release/net9.0/Jellyfin.Plugin.PreTranscode.dll \
    <jellyfin-data>/plugins/PreTranscode/
-
-# Restart Jellyfin
 ```
 
 ## Configuration
