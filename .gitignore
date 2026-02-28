@@ -33,5 +33,5 @@ Thumbs.db
 ## Plugin output
 *.zip
 
-## Claude Code
+## Local tooling
 .claude/
