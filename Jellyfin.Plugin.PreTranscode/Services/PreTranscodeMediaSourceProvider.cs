@@ -67,6 +67,11 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
 
         long durationMinutes = entry.DurationTicks / TimeSpan.TicksPerMinute;
 
+        // Compute bitrate from file size and duration for client source selection
+        long bitrate = entry.DurationTicks > 0
+            ? entry.SizeBytes * 8 * TimeSpan.TicksPerSecond / entry.DurationTicks
+            : 0;
+
         MediaSourceInfo mediaSource = new MediaSourceInfo
         {
             Id = string.Format(CultureInfo.InvariantCulture, "pretranscode-{0:N}", episode.Id),
@@ -75,6 +80,7 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             Container = "mp4",
             Name = string.Format(CultureInfo.InvariantCulture, "Pre-Transcoded ({0} min)", durationMinutes),
             RunTimeTicks = entry.DurationTicks,
+            Bitrate = (int)bitrate,
             SupportsDirectPlay = true,
             SupportsDirectStream = true,
             SupportsTranscoding = false,
@@ -82,27 +88,41 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             ReadAtNativeFramerate = false,
             Type = MediaSourceType.Default,
             Size = entry.SizeBytes,
+            VideoType = VideoType.VideoFile,
             MediaStreams = new List<MediaStream>
             {
                 new MediaStream
                 {
                     Type = MediaStreamType.Video,
                     Codec = "h264",
+                    CodecTag = "avc1",
                     Index = 0,
-                    IsDefault = true
+                    IsDefault = true,
+                    Width = 1920,
+                    Height = 1080,
+                    BitRate = (int)(bitrate * 9 / 10),
+                    Level = 41,
+                    Profile = "High",
+                    PixelFormat = "yuv420p",
+                    IsAVC = true
                 },
                 new MediaStream
                 {
                     Type = MediaStreamType.Audio,
                     Codec = "aac",
+                    CodecTag = "mp4a",
                     Index = 1,
                     IsDefault = true,
-                    Channels = 2
+                    Channels = 2,
+                    SampleRate = 44100,
+                    BitRate = 128000,
+                    Profile = "LC",
+                    ChannelLayout = "stereo"
                 }
             }
         };
 
-        _logger.LogInformation(
+        _logger.LogDebug(
             "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Duration} min)",
             episode.Name,
             episode.ParentIndexNumber,

@@ -90,22 +90,11 @@ public class TranscodeWorker
         }
 
         // Build FFmpeg arguments for transcoding the first N minutes
-        // Using a general-purpose transcode profile (H.264 + AAC) for broad compatibility
+        // Try NVIDIA hardware encoding first (much faster), fall back to software
         string duration = TimeSpan.FromMinutes(job.DurationMinutes)
             .ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
 
-        string[] ffmpegArgs = new[]
-        {
-            "-i", sourcePath,
-            "-t", duration,
-            "-c:v", "libx264",
-            "-preset", "fast",
-            "-crf", "22",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-movflags", "+faststart",
-            "-y", outputPath
-        };
+        string[] ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration);
 
         _logger.LogInformation(
             "Starting FFmpeg pre-transcode for episode {EpisodeId}: duration={Duration}",
@@ -115,6 +104,24 @@ public class TranscodeWorker
         try
         {
             int exitCode = await RunFfmpegAsync(ffmpegPath, ffmpegArgs, cancellationToken).ConfigureAwait(false);
+
+            // If NVENC failed and we haven't confirmed it's unavailable, fall back to software
+            if (exitCode != 0 && _nvencAvailable != false)
+            {
+                _logger.LogWarning(
+                    "NVENC encoding failed for episode {EpisodeId}, falling back to software encoding",
+                    job.EpisodeId);
+                _nvencAvailable = false;
+                TryDeleteFile(outputPath);
+
+                ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration);
+                exitCode = await RunFfmpegAsync(ffmpegPath, ffmpegArgs, cancellationToken).ConfigureAwait(false);
+            }
+            else if (exitCode == 0 && _nvencAvailable == null)
+            {
+                _nvencAvailable = true;
+                _logger.LogInformation("NVIDIA NVENC hardware encoding confirmed available");
+            }
 
             if (exitCode != 0)
             {
@@ -151,6 +158,49 @@ public class TranscodeWorker
             TryDeleteFile(outputPath);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Whether NVENC hardware encoding is available. Null means not yet tested.
+    /// </summary>
+    private bool? _nvencAvailable;
+
+    private string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration)
+    {
+        // Try NVIDIA NVENC if available (much faster than software encoding)
+        if (_nvencAvailable != false)
+        {
+            return new[]
+            {
+                "-hwaccel", "cuda",
+                "-hwaccel_output_format", "cuda",
+                "-i", sourcePath,
+                "-t", duration,
+                "-c:v", "h264_nvenc",
+                "-preset", "p4",
+                "-rc", "vbr",
+                "-cq", "24",
+                "-b:v", "0",
+                "-c:a", "aac",
+                "-b:a", "128k",
+                "-movflags", "+faststart",
+                "-y", outputPath
+            };
+        }
+
+        // Software fallback
+        return new[]
+        {
+            "-i", sourcePath,
+            "-t", duration,
+            "-c:v", "libx264",
+            "-preset", "fast",
+            "-crf", "22",
+            "-c:a", "aac",
+            "-b:a", "128k",
+            "-movflags", "+faststart",
+            "-y", outputPath
+        };
     }
 
     private async Task<int> RunFfmpegAsync(string ffmpegPath, string[] args, CancellationToken cancellationToken)

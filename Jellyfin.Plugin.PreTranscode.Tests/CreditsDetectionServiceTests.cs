@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Jellyfin.Plugin.PreTranscode.Services;
+using MediaBrowser.Controller.Chapters;
 using MediaBrowser.Controller.Entities.TV;
-using MediaBrowser.Controller.Persistence;
 using MediaBrowser.Model.Entities;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -12,15 +12,15 @@ namespace Jellyfin.Plugin.PreTranscode.Tests;
 
 public class CreditsDetectionServiceTests
 {
-    private readonly Mock<IItemRepository> _mockItemRepository;
+    private readonly Mock<IChapterManager> _mockChapterManager;
     private readonly Mock<ILogger<CreditsDetectionService>> _mockLogger;
     private readonly CreditsDetectionService _service;
 
     public CreditsDetectionServiceTests()
     {
-        _mockItemRepository = new Mock<IItemRepository>();
+        _mockChapterManager = new Mock<IChapterManager>();
         _mockLogger = new Mock<ILogger<CreditsDetectionService>>();
-        _service = new CreditsDetectionService(_mockItemRepository.Object, _mockLogger.Object);
+        _service = new CreditsDetectionService(_mockChapterManager.Object, _mockLogger.Object);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class CreditsDetectionServiceTests
             new ChapterInfo { Name = "Credits", StartPositionTicks = expectedTicks }
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(chapters);
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(chapters);
 
         // Act
         long? result = _service.GetCreditsStartTicks(episode);
@@ -67,7 +67,7 @@ public class CreditsDetectionServiceTests
             new ChapterInfo { Name = "End Credits", StartPositionTicks = expectedTicks }
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(chapters);
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(chapters);
 
         // Act
         long? result = _service.GetCreditsStartTicks(episode);
@@ -88,7 +88,7 @@ public class CreditsDetectionServiceTests
             RunTimeTicks = runtimeTicks
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(new List<ChapterInfo>());
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(new List<ChapterInfo>());
 
         // Act - Plugin.Instance is null, so it defaults to 90%
         long? result = _service.GetCreditsStartTicks(episode);
@@ -109,7 +109,7 @@ public class CreditsDetectionServiceTests
             RunTimeTicks = null
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(new List<ChapterInfo>());
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(new List<ChapterInfo>());
 
         // Act
         long? result = _service.GetCreditsStartTicks(episode);
@@ -135,7 +135,7 @@ public class CreditsDetectionServiceTests
             RunTimeTicks = runtimeTicks
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(new List<ChapterInfo>());
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(new List<ChapterInfo>());
 
         long positionTicks = TimeSpan.FromMinutes(20).Ticks; // 50%, well before 90%
 
@@ -157,7 +157,7 @@ public class CreditsDetectionServiceTests
             RunTimeTicks = runtimeTicks
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(new List<ChapterInfo>());
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(new List<ChapterInfo>());
 
         long positionTicks = TimeSpan.FromMinutes(37).Ticks; // ~92.5%, past 90%
 
@@ -184,7 +184,7 @@ public class CreditsDetectionServiceTests
             new ChapterInfo { Name = "CREDITS", StartPositionTicks = expectedTicks }
         };
 
-        _mockItemRepository.Setup(r => r.GetChapters(episode)).Returns(chapters);
+        _mockChapterManager.Setup(r => r.GetChapters(episode.Id)).Returns(chapters);
 
         // Act
         long? result = _service.GetCreditsStartTicks(episode);

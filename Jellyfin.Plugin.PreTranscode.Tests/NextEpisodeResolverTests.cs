@@ -11,6 +11,7 @@ public class NextEpisodeResolverTests
 {
     private readonly Mock<ILibraryManager> _mockLibraryManager;
     private readonly Mock<IUserDataManager> _mockUserDataManager;
+    private readonly Mock<IUserManager> _mockUserManager;
     private readonly Mock<ILogger<NextEpisodeResolver>> _mockLogger;
     private readonly NextEpisodeResolver _resolver;
 
@@ -18,10 +19,12 @@ public class NextEpisodeResolverTests
     {
         _mockLibraryManager = new Mock<ILibraryManager>();
         _mockUserDataManager = new Mock<IUserDataManager>();
+        _mockUserManager = new Mock<IUserManager>();
         _mockLogger = new Mock<ILogger<NextEpisodeResolver>>();
         _resolver = new NextEpisodeResolver(
             _mockLibraryManager.Object,
             _mockUserDataManager.Object,
+            _mockUserManager.Object,
             _mockLogger.Object);
     }
 
