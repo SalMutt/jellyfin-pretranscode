@@ -10,7 +10,9 @@ A Jellyfin plugin that automatically pre-transcodes the next episode when you re
 
 3. **Background Transcoding** — The next episode is transcoded in the background using FFmpeg at below-normal CPU priority, so it doesn't impact your current stream.
 
-4. **Instant Playback** — When you start the next episode, the pre-transcoded content is served from cache, eliminating the usual 5-15 second transcoding startup delay.
+4. **Direct-Play Injection** — The cached MP4 is registered as a direct-play media source via Jellyfin's `IMediaSourceProvider` API. The client sees it as the preferred source and plays it instantly with zero transcode delay.
+
+5. **Seamless Resume** — When the cached segment ends, the client resumes from the original source at the correct position. Jellyfin transcodes from that point forward with `-ss` seeking.
 
 ## Installation
 
@@ -25,14 +27,14 @@ A Jellyfin plugin that automatically pre-transcodes the next episode when you re
 
 ```bash
 # Clone the repository
-git clone <repo-url>
-cd jellyfin-plugins
+git clone https://git.salmutt.dev/sal/jellyfin-prefetch-plugin.git
+cd jellyfin-prefetch-plugin
 
 # Build
 dotnet build Jellyfin.Plugin.PreTranscode -c Release
 
 # Copy to Jellyfin plugins directory
-cp Jellyfin.Plugin.PreTranscode/bin/Release/net8.0/Jellyfin.Plugin.PreTranscode.dll \
+cp Jellyfin.Plugin.PreTranscode/bin/Release/net9.0/Jellyfin.Plugin.PreTranscode.dll \
    <jellyfin-data>/plugins/PreTranscode/
 
 # Restart Jellyfin
@@ -50,6 +52,7 @@ After installation, go to **Dashboard > Plugins > Pre-Transcode** in the Jellyfi
 | Max Concurrent Jobs | 1 | Maximum simultaneous background transcodes |
 | Max Cache Size | 10 GB | Disk space limit for cached transcodes |
 | Cache Directory | (auto) | Custom cache path (defaults to Jellyfin's cache folder) |
+| Enable Direct-Play Injection | On | Serve cached files as direct-play sources for instant playback |
 | Skip Watched Episodes | Off | Skip pre-transcoding episodes you've already watched |
 
 ## API Endpoints
@@ -66,9 +69,10 @@ The plugin exposes REST endpoints for monitoring and management:
 
 ## Requirements
 
-- Jellyfin Server 10.9+
-- .NET 8.0 runtime (included with Jellyfin)
+- Jellyfin Server 10.11+
+- .NET 9.0 runtime (included with Jellyfin)
 - FFmpeg (included with Jellyfin)
+- NVIDIA GPU with NVENC support (optional, for hardware-accelerated transcoding)
 
 ## Building & Testing
 
@@ -85,4 +89,4 @@ dotnet publish Jellyfin.Plugin.PreTranscode -c Release
 
 ## License
 
-This plugin is provided as-is. See LICENSE for details.
+Apache License 2.0. See [LICENSE](LICENSE) for details.

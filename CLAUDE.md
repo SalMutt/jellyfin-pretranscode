@@ -45,11 +45,11 @@ A Jellyfin plugin that detects when a user enters the credits portion of a TV ep
 
 ## Tech Stack
 
-- **Language:** C# / .NET 8.0
+- **Language:** C# / .NET 9.0
 - **Framework:** Jellyfin Plugin API (MediaBrowser.Controller, MediaBrowser.Model)
-- **Transcoding:** FFmpeg (via Jellyfin's built-in MediaEncoder)
+- **Transcoding:** FFmpeg (via Jellyfin's built-in MediaEncoder), with NVENC hardware encoding support
 - **Build:** dotnet CLI / MSBuild
-- **Target:** Jellyfin Server 10.9+
+- **Target:** Jellyfin Server 10.11+
 
 ## Code Style
 
@@ -71,7 +71,7 @@ dotnet build
 dotnet publish -c Release
 
 # Install: copy DLL to Jellyfin plugin directory
-cp bin/Release/net8.0/publish/Jellyfin.Plugin.PreTranscode.dll \
+cp bin/Release/net9.0/publish/Jellyfin.Plugin.PreTranscode.dll \
    /path/to/jellyfin/data/plugins/PreTranscode/
 
 # Restart Jellyfin to load the plugin
@@ -82,17 +82,31 @@ cp bin/Release/net8.0/publish/Jellyfin.Plugin.PreTranscode.dll \
 ```
 Jellyfin.Plugin.PreTranscode/
 ├── Plugin.cs                          # Plugin entry point & registration
-├── PluginConfiguration.cs             # User-configurable settings
+├── PluginServiceRegistrator.cs        # DI container service registration
 ├── Configuration/
-│   └── configPage.html                # Web UI config page
+│   ├── PluginConfiguration.cs         # User-configurable settings
+│   ├── configPage.html                # Web UI config page
+│   └── PreTranscode.js                # Config page controller script
 ├── Services/
-│   ├── PlaybackProgressHandler.cs     # Playback event listener
+│   ├── PlaybackProgressHandler.cs     # Playback event listener & credits trigger
+│   ├── PlaybackDeliveryHandler.cs     # Cache lifecycle on playback start/stop
+│   ├── PreTranscodeMediaSourceProvider.cs  # Direct-play source injection
 │   ├── CreditsDetectionService.cs     # Credits timing detection
 │   ├── NextEpisodeResolver.cs         # Series episode ordering
 │   ├── PreTranscodeScheduler.cs       # Job queue management
-│   ├── TranscodeWorker.cs             # FFmpeg transcoding wrapper
-│   └── TranscodeCacheManager.cs       # Disk cache management
+│   ├── TranscodeWorker.cs             # FFmpeg transcoding wrapper (NVENC + software)
+│   └── TranscodeCacheManager.cs       # Disk cache management & LRU eviction
 ├── Api/
 │   └── PreTranscodeController.cs      # REST API for status/control
 └── Jellyfin.Plugin.PreTranscode.csproj
+
+Jellyfin.Plugin.PreTranscode.Tests/
+├── CreditsDetectionServiceTests.cs
+├── NextEpisodeResolverTests.cs
+├── TranscodeCacheManagerTests.cs
+├── TranscodeWorkerTests.cs
+├── PreTranscodeMediaSourceProviderTests.cs
+├── PlaybackDeliveryHandlerTests.cs
+├── TestHelper.cs                      # Shared test utilities
+└── Jellyfin.Plugin.PreTranscode.Tests.csproj
 ```
