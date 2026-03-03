@@ -72,7 +72,7 @@ public class PlaybackDeliveryHandlerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]);
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -123,7 +123,7 @@ public class PlaybackDeliveryHandlerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]);
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -192,8 +192,8 @@ public class PlaybackDeliveryHandlerTests : IDisposable
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
 
-        string file1 = Path.Combine(cacheDir, $"{episode1Id}_5min.mp4");
-        string file2 = Path.Combine(cacheDir, $"{episode2Id}_5min.mp4");
+        string file1 = Path.Combine(cacheDir, $"{episode1Id}_full.mp4");
+        string file2 = Path.Combine(cacheDir, $"{episode2Id}_full.mp4");
         File.WriteAllBytes(file1, new byte[10240]);
         File.WriteAllBytes(file2, new byte[10240]);
         _cacheManager.RegisterCacheEntry(episode1Id, file1, TimeSpan.FromMinutes(5).Ticks);

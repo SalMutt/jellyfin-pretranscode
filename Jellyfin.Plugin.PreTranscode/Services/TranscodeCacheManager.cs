@@ -270,18 +270,12 @@ public class TranscodeCacheManager
         foreach (string file in Directory.EnumerateFiles(cacheDir, "*.mp4"))
         {
             string fileName = Path.GetFileNameWithoutExtension(file);
-            // Expected format: {episodeId}_{durationMin}min
+            // Expected format: {episodeId}_full (or legacy {episodeId}_{N}min)
             int underscoreIdx = fileName.IndexOf('_', StringComparison.Ordinal);
             if (underscoreIdx > 0 && Guid.TryParse(fileName.Substring(0, underscoreIdx), out Guid episodeId))
             {
-                // Parse duration from filename: {episodeId}_{N}min
-                long durationTicks = TimeSpan.FromMinutes(5).Ticks; // default
-                string remainder = fileName.Substring(underscoreIdx + 1);
-                if (remainder.EndsWith("min", StringComparison.OrdinalIgnoreCase)
-                    && int.TryParse(remainder.Substring(0, remainder.Length - 3), out int minutes))
-                {
-                    durationTicks = TimeSpan.FromMinutes(minutes).Ticks;
-                }
+                // Duration will be populated by probe; use 0 as placeholder
+                long durationTicks = 0;
 
                 FileInfo fileInfo = new FileInfo(file);
                 CacheEntry entry = new CacheEntry

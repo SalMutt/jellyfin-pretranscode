@@ -103,15 +103,11 @@ public class PlaybackDeliveryHandler : IHostedService, IDisposable
 
         string sessionKey = $"{e.Session?.Id}:{episode.Id}";
 
-        // Resume-after-cache flow:
-        // 1. The cached source's RunTimeTicks is set to its actual duration (e.g., 5 min).
-        // 2. When the cached file finishes playing, Jellyfin's playback tracker saves
-        //    the user's position at ~5:00 in the episode's play state.
-        // 3. We remove the cache entry here, so the pre-transcoded source disappears.
-        // 4. On next play, only the original source exists. Jellyfin sees the saved
-        //    position (5:00) and resumes from that point using the original source.
-        // 5. The original source is transcoded on-the-fly from the 5:00 mark via FFmpeg -ss.
-        // This creates a seamless transition: instant start → cached 5 min → resume original.
+        // Cache cleanup after playback:
+        // The cached source is a full-episode pre-transcode that enables instant direct-play.
+        // We remove the cache entry when playback stops to free disk space for the next
+        // episode's pre-transcode cache. If the user replays this episode, it will use
+        // the original source (which may require on-the-fly transcoding).
         if (_activePreTranscodeSessions.TryRemove(sessionKey, out _))
         {
             _logger.LogInformation(

@@ -77,14 +77,12 @@ public class PreTranscodeController : ControllerBase
             {
                 EpisodeId = j.EpisodeId,
                 SessionId = j.SessionId,
-                DurationMinutes = j.DurationMinutes,
                 CreatedAt = j.CreatedAt
             }).ToList(),
             QueuedJobs = queuedJobs.Select(j => new PreTranscodeJobDto
             {
                 EpisodeId = j.EpisodeId,
                 SessionId = j.SessionId,
-                DurationMinutes = j.DurationMinutes,
                 CreatedAt = j.CreatedAt
             }).ToList()
         });
@@ -233,11 +231,6 @@ public class PreTranscodeJobDto
     /// Gets or sets the session ID.
     /// </summary>
     public string SessionId { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the transcode duration in minutes.
-    /// </summary>
-    public int DurationMinutes { get; set; }
 
     /// <summary>
     /// Gets or sets when the job was created.

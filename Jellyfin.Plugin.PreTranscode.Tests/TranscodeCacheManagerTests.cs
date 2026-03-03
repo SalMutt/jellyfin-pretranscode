@@ -48,7 +48,7 @@ public class TranscodeCacheManagerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[1024]);
 
         // Act
@@ -76,7 +76,7 @@ public class TranscodeCacheManagerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[512]);
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -104,7 +104,7 @@ public class TranscodeCacheManagerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[1024]);
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -125,12 +125,12 @@ public class TranscodeCacheManagerTests : IDisposable
         Directory.CreateDirectory(cacheDir);
 
         Guid oldEpisodeId = Guid.NewGuid();
-        string oldPath = Path.Combine(cacheDir, $"{oldEpisodeId}_5min.mp4");
+        string oldPath = Path.Combine(cacheDir, $"{oldEpisodeId}_full.mp4");
         File.WriteAllBytes(oldPath, new byte[512]);
         _cacheManager.RegisterCacheEntry(oldEpisodeId, oldPath, TimeSpan.FromMinutes(5).Ticks);
 
         Guid newEpisodeId = Guid.NewGuid();
-        string newPath = Path.Combine(cacheDir, $"{newEpisodeId}_5min.mp4");
+        string newPath = Path.Combine(cacheDir, $"{newEpisodeId}_full.mp4");
         File.WriteAllBytes(newPath, new byte[512]);
         _cacheManager.RegisterCacheEntry(newEpisodeId, newPath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -152,7 +152,7 @@ public class TranscodeCacheManagerTests : IDisposable
         Guid episodeId = Guid.NewGuid();
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[1024]);
         long durationTicks = TimeSpan.FromMinutes(5).Ticks;
         _cacheManager.RegisterCacheEntry(episodeId, filePath, durationTicks);
@@ -185,7 +185,7 @@ public class TranscodeCacheManagerTests : IDisposable
         for (int i = 0; i < 4; i++)
         {
             ids[i] = Guid.NewGuid();
-            string path = Path.Combine(cacheDir, $"{ids[i]}_5min.mp4");
+            string path = Path.Combine(cacheDir, $"{ids[i]}_full.mp4");
             File.WriteAllBytes(path, new byte[256]);
             _cacheManager.RegisterCacheEntry(ids[i], path, TimeSpan.FromMinutes(5).Ticks);
         }
@@ -221,12 +221,12 @@ public class TranscodeCacheManagerTests : IDisposable
         Directory.CreateDirectory(cacheDir);
 
         Guid oldId = Guid.NewGuid();
-        string oldPath = Path.Combine(cacheDir, $"{oldId}_5min.mp4");
+        string oldPath = Path.Combine(cacheDir, $"{oldId}_full.mp4");
         File.WriteAllBytes(oldPath, new byte[512]);
         _cacheManager.RegisterCacheEntry(oldId, oldPath, TimeSpan.FromMinutes(5).Ticks);
 
         Guid newId = Guid.NewGuid();
-        string newPath = Path.Combine(cacheDir, $"{newId}_5min.mp4");
+        string newPath = Path.Combine(cacheDir, $"{newId}_full.mp4");
         File.WriteAllBytes(newPath, new byte[512]);
         _cacheManager.RegisterCacheEntry(newId, newPath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -252,7 +252,7 @@ public class TranscodeCacheManagerTests : IDisposable
         {
             Guid id = Guid.NewGuid();
             int size = (i + 1) * 1024; // 1KB, 2KB, 3KB, 4KB, 5KB
-            string path = Path.Combine(cacheDir, $"{id}_5min.mp4");
+            string path = Path.Combine(cacheDir, $"{id}_full.mp4");
             File.WriteAllBytes(path, new byte[size]);
             _cacheManager.RegisterCacheEntry(id, path, TimeSpan.FromMinutes(5).Ticks);
             totalExpected += size;
@@ -268,12 +268,12 @@ public class TranscodeCacheManagerTests : IDisposable
         Directory.CreateDirectory(cacheDir);
 
         Guid id1 = Guid.NewGuid();
-        string path1 = Path.Combine(cacheDir, $"{id1}_5min.mp4");
+        string path1 = Path.Combine(cacheDir, $"{id1}_full.mp4");
         File.WriteAllBytes(path1, new byte[2048]);
         _cacheManager.RegisterCacheEntry(id1, path1, TimeSpan.FromMinutes(5).Ticks);
 
         Guid id2 = Guid.NewGuid();
-        string path2 = Path.Combine(cacheDir, $"{id2}_5min.mp4");
+        string path2 = Path.Combine(cacheDir, $"{id2}_full.mp4");
         File.WriteAllBytes(path2, new byte[4096]);
         _cacheManager.RegisterCacheEntry(id2, path2, TimeSpan.FromMinutes(5).Ticks);
 
@@ -294,7 +294,7 @@ public class TranscodeCacheManagerTests : IDisposable
 
         // Create a registered file
         Guid registeredId = Guid.NewGuid();
-        string registeredPath = Path.Combine(cacheDir, $"{registeredId}_5min.mp4");
+        string registeredPath = Path.Combine(cacheDir, $"{registeredId}_full.mp4");
         File.WriteAllBytes(registeredPath, new byte[512]);
         _cacheManager.RegisterCacheEntry(registeredId, registeredPath, TimeSpan.FromMinutes(5).Ticks);
 
@@ -320,7 +320,7 @@ public class TranscodeCacheManagerTests : IDisposable
         for (int i = 0; i < 3; i++)
         {
             Guid id = Guid.NewGuid();
-            string path = Path.Combine(cacheDir, $"{id}_5min.mp4");
+            string path = Path.Combine(cacheDir, $"{id}_full.mp4");
             File.WriteAllBytes(path, new byte[256]);
             _cacheManager.RegisterCacheEntry(id, path, TimeSpan.FromMinutes(5).Ticks);
         }

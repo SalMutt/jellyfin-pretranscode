@@ -69,7 +69,7 @@ public class PreTranscodeMediaSourceProviderTests : IDisposable
 
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]); // 10 KB
 
         long durationTicks = TimeSpan.FromMinutes(5).Ticks;
@@ -101,7 +101,7 @@ public class PreTranscodeMediaSourceProviderTests : IDisposable
 
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]);
 
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
@@ -123,7 +123,7 @@ public class PreTranscodeMediaSourceProviderTests : IDisposable
 
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]);
 
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);
@@ -146,7 +146,7 @@ public class PreTranscodeMediaSourceProviderTests : IDisposable
 
         string cacheDir = _cacheManager.GetCacheDirectory();
         Directory.CreateDirectory(cacheDir);
-        string filePath = Path.Combine(cacheDir, $"{episodeId}_5min.mp4");
+        string filePath = Path.Combine(cacheDir, $"{episodeId}_full.mp4");
         File.WriteAllBytes(filePath, new byte[10240]);
 
         _cacheManager.RegisterCacheEntry(episodeId, filePath, TimeSpan.FromMinutes(5).Ticks);

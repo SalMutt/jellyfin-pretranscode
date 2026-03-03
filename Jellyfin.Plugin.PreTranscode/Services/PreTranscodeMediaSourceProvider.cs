@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Controller.Entities;
@@ -65,8 +64,6 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             return Task.FromResult<IEnumerable<MediaSourceInfo>>(Array.Empty<MediaSourceInfo>());
         }
 
-        long durationMinutes = entry.DurationTicks / TimeSpan.TicksPerMinute;
-
         // Compute bitrate from file size and duration for client source selection
         long bitrate = entry.DurationTicks > 0
             ? entry.SizeBytes * 8 * TimeSpan.TicksPerSecond / entry.DurationTicks
@@ -84,7 +81,7 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
             Path = cachedPath,
             Protocol = MediaProtocol.File,
             Container = "mp4",
-            Name = string.Format(CultureInfo.InvariantCulture, "Pre-Transcoded ({0} min)", durationMinutes),
+            Name = "Pre-Transcoded",
             RunTimeTicks = entry.DurationTicks,
             Bitrate = (int)bitrate,
             SupportsDirectPlay = true,
@@ -149,12 +146,11 @@ public class PreTranscodeMediaSourceProvider : IMediaSourceProvider
         };
 
         _logger.LogDebug(
-            "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Duration} min, {Bitrate} kbps, DirectPlay={DirectPlay})",
+            "Providing pre-transcoded media source for {EpisodeName} (S{Season}E{Episode}): {Path} ({Bitrate} kbps, DirectPlay={DirectPlay})",
             episode.Name,
             episode.ParentIndexNumber,
             episode.IndexNumber,
             cachedPath,
-            durationMinutes,
             bitrate / 1000,
             mediaSource.SupportsDirectPlay);
 

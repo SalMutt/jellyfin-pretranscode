@@ -6,7 +6,6 @@ export default function (view) {
         ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
             view.querySelector('#EnablePreTranscoding').checked = config.EnablePreTranscoding;
             view.querySelector('#CreditsThresholdPercent').value = config.CreditsThresholdPercent;
-            view.querySelector('#PreTranscodeMinutes').value = config.PreTranscodeMinutes;
             view.querySelector('#MaxConcurrentJobs').value = config.MaxConcurrentJobs;
             view.querySelector('#MaxCacheSizeGb').value = config.MaxCacheSizeGb;
             view.querySelector('#CacheDirectory').value = config.CacheDirectory || '';
@@ -39,7 +38,6 @@ export default function (view) {
         ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
             config.EnablePreTranscoding = view.querySelector('#EnablePreTranscoding').checked;
             config.CreditsThresholdPercent = parseInt(view.querySelector('#CreditsThresholdPercent').value, 10);
-            config.PreTranscodeMinutes = parseInt(view.querySelector('#PreTranscodeMinutes').value, 10);
             config.MaxConcurrentJobs = parseInt(view.querySelector('#MaxConcurrentJobs').value, 10);
             config.MaxCacheSizeGb = parseInt(view.querySelector('#MaxCacheSizeGb').value, 10);
             config.CacheDirectory = view.querySelector('#CacheDirectory').value;

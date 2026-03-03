@@ -179,7 +179,6 @@ public class PlaybackProgressHandler : IHostedService, IDisposable
             EpisodeId = nextEpisode.Id,
             UserId = userId,
             SessionId = session?.Id ?? string.Empty,
-            DurationMinutes = Plugin.Instance?.Configuration.PreTranscodeMinutes ?? 5,
             DeviceProfileId = session?.DeviceId ?? string.Empty
         };
 

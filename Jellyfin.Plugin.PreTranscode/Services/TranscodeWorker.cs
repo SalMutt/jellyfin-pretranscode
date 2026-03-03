@@ -46,7 +46,7 @@ public class TranscodeWorker
     }
 
     /// <summary>
-    /// Pre-transcodes the specified episode for the given duration.
+    /// Pre-transcodes the specified episode in its entirety.
     /// </summary>
     /// <param name="job">The transcode job to execute.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -76,9 +76,8 @@ public class TranscodeWorker
 
         string outputFileName = string.Format(
             CultureInfo.InvariantCulture,
-            "{0}_{1}min.mp4",
-            job.EpisodeId,
-            job.DurationMinutes);
+            "{0}_full.mp4",
+            job.EpisodeId);
         string outputPath = Path.Combine(cacheDir, outputFileName);
 
         // Skip if already cached
@@ -95,10 +94,8 @@ public class TranscodeWorker
             return null;
         }
 
-        // Build FFmpeg arguments for transcoding the first N minutes
+        // Build FFmpeg arguments for full-episode transcoding
         // Try NVIDIA hardware encoding first (much faster), fall back to software
-        string duration = TimeSpan.FromMinutes(job.DurationMinutes)
-            .ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
 
         // Detect subtitle streams for burn-in
         SubtitleInfo? subtitleInfo = DetectSubtitleStream(item);
@@ -111,12 +108,11 @@ public class TranscodeWorker
                 subtitleInfo.IsImageBased ? "image-based" : "text-based");
         }
 
-        string[] ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration, subtitleInfo);
+        string[] ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, subtitleInfo);
 
         _logger.LogInformation(
-            "Starting FFmpeg pre-transcode for episode {EpisodeId}: duration={Duration}",
-            job.EpisodeId,
-            duration);
+            "Starting FFmpeg full-episode pre-transcode for episode {EpisodeId}",
+            job.EpisodeId);
 
         try
         {
@@ -147,7 +143,7 @@ public class TranscodeWorker
                 // Force software for this retry
                 bool savedNvenc = _nvencAvailable ?? true;
                 _nvencAvailable = false;
-                ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, duration, subtitleInfo);
+                ffmpegArgs = BuildFfmpegArgs(sourcePath, outputPath, subtitleInfo);
                 _nvencAvailable = subtitleInfo != null ? savedNvenc : false;
 
                 exitCode = await RunFfmpegAsync(ffmpegPath, ffmpegArgs, cancellationToken).ConfigureAwait(false);
@@ -170,9 +166,8 @@ public class TranscodeWorker
                 return null;
             }
 
-            // Register in cache with duration metadata
-            long durationTicks = TimeSpan.FromMinutes(job.DurationMinutes).Ticks;
-            _cacheManager.RegisterCacheEntry(job.EpisodeId, outputPath, durationTicks);
+            // Register in cache with placeholder duration (probe will set actual value)
+            _cacheManager.RegisterCacheEntry(job.EpisodeId, outputPath, 0);
 
             // Probe the output file to get actual media metadata
             await ProbeAndUpdateCacheEntry(job.EpisodeId, outputPath, cancellationToken).ConfigureAwait(false);
@@ -200,7 +195,7 @@ public class TranscodeWorker
 
     /// <summary>
     /// Probes the transcoded output file to extract actual media metadata
-    /// (frame rate, audio channels, sample rate) and updates the cache entry.
+    /// (duration, frame rate, audio channels, sample rate) and updates the cache entry.
     /// </summary>
     private async Task ProbeAndUpdateCacheEntry(Guid episodeId, string outputPath, CancellationToken cancellationToken)
     {
@@ -228,6 +223,12 @@ public class TranscodeWorker
             if (entry == null)
             {
                 return;
+            }
+
+            // Extract actual duration from probed file
+            if (mediaInfo.RunTimeTicks.HasValue && mediaInfo.RunTimeTicks.Value > 0)
+            {
+                entry.DurationTicks = mediaInfo.RunTimeTicks.Value;
             }
 
             // Extract video stream metadata
@@ -265,7 +266,7 @@ public class TranscodeWorker
     /// </summary>
     internal bool? _nvencAvailable;
 
-    internal string[] BuildFfmpegArgs(string sourcePath, string outputPath, string duration, SubtitleInfo? subtitleInfo)
+    internal string[] BuildFfmpegArgs(string sourcePath, string outputPath, SubtitleInfo? subtitleInfo)
     {
         List<string> args = new List<string>();
 
@@ -283,8 +284,6 @@ public class TranscodeWorker
         // Input file
         args.Add("-i");
         args.Add(sourcePath);
-        args.Add("-t");
-        args.Add(duration);
 
         // Video encoding with subtitle burn-in filter
         if (subtitleInfo != null)
@@ -564,11 +563,6 @@ public class PreTranscodeJob
     /// Gets or sets the session ID that triggered the job.
     /// </summary>
     public string SessionId { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Gets or sets the number of minutes to transcode.
-    /// </summary>
-    public int DurationMinutes { get; set; } = 5;
 
     /// <summary>
     /// Gets or sets the device profile identifier for transcode settings.

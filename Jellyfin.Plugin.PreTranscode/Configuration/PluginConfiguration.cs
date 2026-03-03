@@ -21,17 +21,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>
     /// Gets or sets the maximum cache size in gigabytes.
     /// </summary>
-    public int MaxCacheSizeGb { get; set; } = 10;
+    public int MaxCacheSizeGb { get; set; } = 50;
 
     /// <summary>
     /// Gets or sets the maximum number of concurrent pre-transcode jobs.
     /// </summary>
     public int MaxConcurrentJobs { get; set; } = 1;
-
-    /// <summary>
-    /// Gets or sets the number of minutes to pre-transcode from the beginning of the next episode.
-    /// </summary>
-    public int PreTranscodeMinutes { get; set; } = 5;
 
     /// <summary>
     /// Gets or sets the cache directory path. If empty, defaults to a subdirectory within the Jellyfin cache folder.

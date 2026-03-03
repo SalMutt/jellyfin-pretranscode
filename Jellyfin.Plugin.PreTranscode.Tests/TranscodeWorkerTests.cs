@@ -47,7 +47,7 @@ public class TranscodeWorkerTests : IDisposable
     {
         _worker._nvencAvailable = null; // null = not yet tested, defaults to trying NVENC
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", null);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", null);
 
         Assert.Contains("-hwaccel", args);
         Assert.Contains("cuda", args);
@@ -57,8 +57,7 @@ public class TranscodeWorkerTests : IDisposable
         Assert.Contains("p4", args);
         Assert.Contains("-i", args);
         Assert.Contains("/input.mkv", args);
-        Assert.Contains("-t", args);
-        Assert.Contains("00:05:00", args);
+        Assert.DoesNotContain("-t", args);
         Assert.Contains("-c:a", args);
         Assert.Contains("aac", args);
         Assert.Contains("-movflags", args);
@@ -72,7 +71,7 @@ public class TranscodeWorkerTests : IDisposable
     {
         _worker._nvencAvailable = false; // software encoding
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", null);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", null);
 
         Assert.DoesNotContain("-hwaccel", args);
         Assert.DoesNotContain("cuda", args);
@@ -98,7 +97,7 @@ public class TranscodeWorkerTests : IDisposable
             Codec = "hdmv_pgs_subtitle"
         };
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", subInfo);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", subInfo);
 
         Assert.Contains("-filter_complex", args);
         // Should contain overlay_cuda for GPU-based overlay
@@ -122,7 +121,7 @@ public class TranscodeWorkerTests : IDisposable
             Codec = "srt"
         };
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", subInfo);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", subInfo);
 
         Assert.Contains("-vf", args);
         string vfArg = args[Array.IndexOf(args, "-vf") + 1];
@@ -145,7 +144,7 @@ public class TranscodeWorkerTests : IDisposable
             Codec = "dvd_subtitle"
         };
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", subInfo);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", subInfo);
 
         Assert.Contains("-filter_complex", args);
         string filterArg = args[Array.IndexOf(args, "-filter_complex") + 1];
@@ -167,7 +166,7 @@ public class TranscodeWorkerTests : IDisposable
             Codec = "ass"
         };
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", subInfo);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", subInfo);
 
         Assert.Contains("-vf", args);
         string vfArg = args[Array.IndexOf(args, "-vf") + 1];
@@ -190,7 +189,7 @@ public class TranscodeWorkerTests : IDisposable
             Codec = "srt"
         };
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", subInfo);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", subInfo);
 
         // When subtitles are used, audio should be explicitly mapped
         Assert.Contains("-map", args);
@@ -202,7 +201,7 @@ public class TranscodeWorkerTests : IDisposable
     {
         _worker._nvencAvailable = false;
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", null);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", null);
 
         int audioCodecIdx = Array.IndexOf(args, "-c:a");
         Assert.True(audioCodecIdx >= 0);
@@ -218,7 +217,7 @@ public class TranscodeWorkerTests : IDisposable
     {
         _worker._nvencAvailable = true;
 
-        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", "00:05:00", null);
+        string[] args = _worker.BuildFfmpegArgs("/input.mkv", "/output.mp4", null);
 
         Assert.Contains("+faststart", args);
         Assert.Contains("-y", args);
